@@ -55,7 +55,7 @@ async def start_consumer(db_factory) -> None:
     consumer = AIOKafkaConsumer(
         "user.registered",
         bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
-        security_protocol="SASL_SSL",
+        security_protocol=settings.KAFKA_SECURITY_PROTOCOL,
         sasl_mechanism="PLAIN",
         sasl_plain_username=settings.KAFKA_API_KEY,
         sasl_plain_password=settings.KAFKA_API_SECRET,
