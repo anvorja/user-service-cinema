@@ -17,13 +17,13 @@ router = APIRouter(prefix="/api/v1/users", tags=["Users"])
 
 
 @router.get("/me", response_model=UserProfileResponse)
-async def get_profile(current_user: User = Depends(get_current_user)):
+def get_profile(current_user: User = Depends(get_current_user)):
     """Perfil del usuario autenticado (datos en cinema_users)."""
     return UserProfileResponse.from_orm(current_user)
 
 
 @router.put("/me", response_model=UserProfileResponse)
-async def update_profile(
+def update_profile(
     data: UserUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -34,7 +34,7 @@ async def update_profile(
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_account(
+def delete_account(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -42,7 +42,7 @@ async def delete_account(
     Soft-delete en cinema_users + publica user.deactivated →
     auth-service desactiva en cinema_auth para bloquear futuros logins.
     """
-    await UserService.delete_account(db, current_user.id)
+    UserService.delete_account(db, current_user.id)
 
 
 class PasswordChangeRequest(BaseModel):
@@ -51,7 +51,7 @@ class PasswordChangeRequest(BaseModel):
 
 
 @router.put("/me/password", status_code=status.HTTP_204_NO_CONTENT)
-async def change_password(
+def change_password(
     data: PasswordChangeRequest,
     token: str = Depends(get_current_token),
     _: User = Depends(get_current_user),
@@ -60,8 +60,8 @@ async def change_password(
     Cambiar contraseña del usuario autenticado.
     Delega la validación y actualización a auth-service, que es el dueño de las credenciales.
     """
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        resp = await client.put(
+    with httpx.Client(timeout=10.0) as client:
+        resp = client.put(
             f"{settings.AUTH_SERVICE_URL}/api/v1/auth/password",
             json={"current_password": data.current_password, "new_password": data.new_password},
             headers={"Authorization": f"Bearer {token}"},
@@ -76,7 +76,7 @@ async def change_password(
 
 
 @router.get("/me/purchases", response_model=List[MyPurchaseResponse])
-async def get_my_purchases(
+def get_my_purchases(
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     purchase_status: str = Query(None, alias="status"),
@@ -92,9 +92,9 @@ async def get_my_purchases(
     if purchase_status:
         params["status"] = purchase_status
 
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    with httpx.Client(timeout=10.0) as client:
         try:
-            resp = await client.get(
+            resp = client.get(
                 f"{settings.BOOKING_SERVICE_URL}/api/v1/purchases/internal/users/{current_user.id}/purchases",
                 params=params,
                 headers={"X-Internal-Token": settings.INTERNAL_SERVICE_TOKEN},
@@ -115,7 +115,7 @@ async def get_my_purchases(
 # /internal/{user_id} para que no lo capture como user_id="lookup".
 
 @router.get("/internal", response_model=List[UserProfileResponse], dependencies=[Depends(verify_internal_token)])
-async def list_users_internal(
+def list_users_internal(
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     include_inactive: bool = Query(False),
@@ -127,7 +127,7 @@ async def list_users_internal(
 
 
 @router.get("/internal/lookup", response_model=UserProfileResponse, dependencies=[Depends(verify_internal_token)])
-async def get_user_by_email_internal(
+def get_user_by_email_internal(
     email: str = Query(...),
     db: Session = Depends(get_db),
 ):
@@ -139,7 +139,7 @@ async def get_user_by_email_internal(
 
 
 @router.get("/internal/{user_id}", response_model=UserProfileResponse, dependencies=[Depends(verify_internal_token)])
-async def get_user_internal(
+def get_user_internal(
     user_id: int,
     db: Session = Depends(get_db),
 ):
@@ -148,11 +148,11 @@ async def get_user_internal(
 
 
 @router.patch("/internal/{user_id}/toggle", response_model=UserProfileResponse, dependencies=[Depends(verify_internal_token)])
-async def toggle_user_internal(
+def toggle_user_internal(
     user_id: int,
     db: Session = Depends(get_db),
 ):
-    user = await UserService.toggle_status(db, user_id)
+    user = UserService.toggle_status(db, user_id)
     if not user:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Usuario no encontrado")
     return UserProfileResponse.from_orm(user)
