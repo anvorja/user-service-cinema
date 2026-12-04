@@ -5,6 +5,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 
+from app.kafka.producer import enqueue, notify
 from app.models.user import User
 from app.schemas.user import UserUpdate
 
@@ -60,17 +61,11 @@ class UserService:
         if not user:
             return None
 
-        was_active = user.is_active
         user.is_active = not user.is_active
+        enqueue(db, "user.reactivated" if user.is_active else "user.deactivated", {"user_id": user_id})
         db.commit()
+        notify()
         db.refresh(user)
-
-        if was_active and not user.is_active:
-            try:
-                from app.kafka.producer import publish_event
-                await publish_event("user.deactivated", {"user_id": user_id})
-            except Exception as e:
-                logger.warning("Could not publish user.deactivated: %s", e)
 
         return user
 
@@ -99,10 +94,6 @@ class UserService:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Usuario no encontrado")
 
         user.is_active = False
+        enqueue(db, "user.deactivated", {"user_id": user_id})
         db.commit()
-
-        try:
-            from app.kafka.producer import publish_event
-            await publish_event("user.deactivated", {"user_id": user_id})
-        except Exception as e:
-            logger.warning("Could not publish user.deactivated: %s", e)
+        notify()
