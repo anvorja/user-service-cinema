@@ -12,7 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.database import engine, SessionLocal
+from app.core.database import BackgroundSession, engine, one_at_a_time
 from app.api.routes import router
 
 logging.basicConfig(
@@ -33,14 +33,15 @@ async def lifespan(_: FastAPI):
     # read-only y viven en cinema_booking — no se deben crear aquí).
     from app.models.user import User
     from app.models.outbox import OutboxEvent
-    User.__table__.create(bind=engine, checkfirst=True)
-    OutboxEvent.__table__.create(bind=engine, checkfirst=True)
+    with one_at_a_time():
+        User.__table__.create(bind=engine, checkfirst=True)
+        OutboxEvent.__table__.create(bind=engine, checkfirst=True)
 
     # Kafka: producer (publica user.deactivated) + consumer (recibe user.registered)
     from app.kafka.producer import run_outbox
     from app.kafka.consumer import start_consumer
     outbox_task = asyncio.create_task(run_outbox())
-    _consumer_task = asyncio.create_task(start_consumer(SessionLocal))
+    _consumer_task = asyncio.create_task(start_consumer(BackgroundSession))
 
     yield
 
@@ -94,7 +95,7 @@ app.include_router(router)
 
 
 @app.get("/health", tags=["Health"])
-async def health_check():
+def health_check():
     try:
         with Session(engine) as db:
             db.execute(text("SELECT 1"))

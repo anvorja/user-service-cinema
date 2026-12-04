@@ -50,7 +50,7 @@ class UserService:
         return q.offset(skip).limit(limit).all()
 
     @staticmethod
-    async def toggle_status(db: Session, user_id: int) -> Optional[User]:
+    def toggle_status(db: Session, user_id: int) -> Optional[User]:
         """
         Activa / desactiva un usuario. Usado por admin-service (PATCH
         /internal/users/{id}/toggle) — la regla de negocio "un admin no
@@ -84,7 +84,7 @@ class UserService:
         return user
 
     @staticmethod
-    async def delete_account(db: Session, user_id: int) -> None:
+    def delete_account(db: Session, user_id: int) -> None:
         """
         Soft-delete en cinema_users + publica user.deactivated para que
         auth-service invalide el acceso en cinema_auth.

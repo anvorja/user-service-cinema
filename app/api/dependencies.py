@@ -12,7 +12,7 @@ from app.models.user import User
 security = HTTPBearer()
 
 
-async def verify_internal_token(x_internal_token: str = Header(None)) -> None:
+def verify_internal_token(x_internal_token: str = Header(None)) -> None:
     """
     Guard para rutas /internal/* consumidas por otros microservicios
     (hoy: admin-service). Ver INTERNAL_SERVICE_TOKEN en config.py.
@@ -21,13 +21,13 @@ async def verify_internal_token(x_internal_token: str = Header(None)) -> None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid internal token")
 
 
-async def get_current_token(
+def get_current_token(
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ) -> str:
     return credentials.credentials
 
 
-async def get_current_user(
+def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
     db: Session = Depends(get_db),
 ) -> User:
