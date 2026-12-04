@@ -32,12 +32,14 @@ async def lifespan(_: FastAPI):
     # Crear solo la tabla users en cinema_users (los modelos de booking son
     # read-only y viven en cinema_booking — no se deben crear aquí).
     from app.models.user import User
+    from app.models.outbox import OutboxEvent
     User.__table__.create(bind=engine, checkfirst=True)
+    OutboxEvent.__table__.create(bind=engine, checkfirst=True)
 
     # Kafka: producer (publica user.deactivated) + consumer (recibe user.registered)
-    from app.kafka.producer import start_producer, stop_producer
+    from app.kafka.producer import run_outbox
     from app.kafka.consumer import start_consumer
-    await start_producer()
+    outbox_task = asyncio.create_task(run_outbox())
     _consumer_task = asyncio.create_task(start_consumer(SessionLocal))
 
     yield
@@ -48,7 +50,11 @@ async def lifespan(_: FastAPI):
             await _consumer_task
         except asyncio.CancelledError:
             pass
-    await stop_producer()
+    outbox_task.cancel()
+    try:
+        await outbox_task
+    except asyncio.CancelledError:
+        pass
     logger.info("User Service shutting down")
 
 

@@ -3,12 +3,17 @@ import asyncio
 import json
 import logging
 import ssl
+from datetime import datetime, timezone
+from typing import Any
 
 from aiokafka import AIOKafkaConsumer
 
 from app.core.config import settings
+from app.kafka.producer import enqueue, notify
 
 logger = logging.getLogger(__name__)
+
+_RESTART_DELAY = 10
 
 
 async def _handle_user_registered(payload: dict, db_factory) -> None:
@@ -46,37 +51,69 @@ async def _handle_user_registered(payload: dict, db_factory) -> None:
     logger.info("Profile upserted from user.registered | user_id=%s", payload["id"])
 
 
-async def start_consumer(db_factory) -> None:
-    if not settings.KAFKA_ENABLED:
-        logger.info("Kafka disabled — user profile consumer not started")
-        return
+_HANDLERS = {"user.registered": _handle_user_registered}
 
-    ssl_context = ssl.create_default_context()
+
+def _readable(raw: bytes | None) -> Any:
+    try:
+        return json.loads(raw)
+    except (TypeError, ValueError):
+        return None if raw is None else raw.decode("utf-8", errors="replace")
+
+
+def _send_to_dlq(topic: str, raw: bytes | None, error: Exception, db_factory) -> None:
+    """
+    Aparta el mensaje fallido en <topic>.dlq antes de confirmar el offset. Si
+    tampoco se puede guardar (base caída), lanza: el mensaje se vuelve a leer.
+    """
+    dlq_topic = f"{topic}.dlq"
+    with db_factory() as db:
+        enqueue(db, dlq_topic, {
+            "original_topic": topic,
+            "original_payload": _readable(raw),
+            "error": str(error) or type(error).__name__,
+            "failed_at": datetime.now(timezone.utc).isoformat(),
+        })
+        db.commit()
+    notify()
+    logger.warning("Mensaje apartado en la cola de errores | dlq_topic=%s", dlq_topic)
+
+
+async def _run_consumer(db_factory) -> None:
     consumer = AIOKafkaConsumer(
-        "user.registered",
+        *_HANDLERS,
         bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
         security_protocol=settings.KAFKA_SECURITY_PROTOCOL,
         sasl_mechanism="PLAIN",
         sasl_plain_username=settings.KAFKA_API_KEY,
         sasl_plain_password=settings.KAFKA_API_SECRET,
-        ssl_context=ssl_context,
+        ssl_context=ssl.create_default_context(),
         group_id=settings.KAFKA_GROUP_ID,
+        retry_backoff_ms=1000,  # con Kafka caído, un intento por segundo y no cientos
         auto_offset_reset="earliest",
-        enable_auto_commit=True,
-        value_deserializer=lambda v: json.loads(v.decode("utf-8")),
+        enable_auto_commit=False,
     )
-
-    await consumer.start()
-    logger.info("User profile consumer started | topics=[user.registered]")
-
     try:
+        await consumer.start()
+        logger.info("Consumidor iniciado | topics=%s", list(_HANDLERS))
         async for msg in consumer:
             try:
-                await _handle_user_registered(msg.value, db_factory)
-            except Exception as e:
-                logger.error("Error handling user.registered: %s", e)
-    except asyncio.CancelledError:
-        pass
+                await _HANDLERS[msg.topic](json.loads(msg.value), db_factory)
+            except Exception as exc:
+                logger.error("Error procesando %s: %s", msg.topic, exc)
+                _send_to_dlq(msg.topic, msg.value, exc, db_factory)
+            await consumer.commit()
     finally:
         await consumer.stop()
-        logger.info("User profile consumer stopped")
+
+
+async def start_consumer(db_factory) -> None:
+    if not settings.KAFKA_ENABLED:
+        logger.info("Kafka deshabilitado — consumidor no iniciado")
+        return
+    while True:
+        try:
+            await _run_consumer(db_factory)
+        except Exception as exc:
+            logger.error("Consumidor caído, se reinicia en %ss: %s", _RESTART_DELAY, exc)
+            await asyncio.sleep(_RESTART_DELAY)
