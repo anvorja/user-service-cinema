@@ -7,6 +7,7 @@ import uuid
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -28,9 +29,10 @@ async def lifespan(_: FastAPI):
     global _consumer_task
     logger.info("User Service starting...")
 
-    # Crear tablas en cinema_users si no existen
-    from app.models.base import Base
-    Base.metadata.create_all(bind=engine)
+    # Crear solo la tabla users en cinema_users (los modelos de booking son
+    # read-only y viven en cinema_booking — no se deben crear aquí).
+    from app.models.user import User
+    User.__table__.create(bind=engine, checkfirst=True)
 
     # Kafka: producer (publica user.deactivated) + consumer (recibe user.registered)
     from app.kafka.producer import start_producer, stop_producer
@@ -58,6 +60,9 @@ app = FastAPI(
     redoc_url="/redoc",
     lifespan=lifespan,
 )
+
+# Métricas de Prometheus (latencia/conteo por endpoint) en /metrics
+Instrumentator().instrument(app).expose(app)
 
 app.add_middleware(
     CORSMiddleware,
