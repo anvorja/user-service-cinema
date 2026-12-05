@@ -21,7 +21,7 @@ El esquema de `cinema_users` se crea con `Base.metadata.create_all` al arrancar 
 
 ## API
 
-Todos los endpoints bajo `/api/v1/users` requieren JWT (`Authorization: Bearer`), validado localmente contra `JWT_SECRET` (compartido con `auth-service`, no se llama por HTTP para verificar el token).
+Todos los endpoints bajo `/api/v1/users` requieren JWT (`Authorization: Bearer`), firmado por `auth-service` con RS256 y validado aquí con su clave pública (`JWT_JWKS_URL`), que se guarda en memoria: no se llama a auth en cada petición.
 
 | Método | Ruta | Descripción |
 |---|---|---|
@@ -62,7 +62,7 @@ los entrega en ese orden.
 | Variable | Para qué sirve |
 |---|---|
 | `DATABASE_URL` | Conexión a `cinema_users`, propia de este servicio |
-| `JWT_SECRET` / `JWT_ALGORITHM` | Deben coincidir con `auth-service` — este servicio valida tokens localmente, no llama a `/verify-token` |
+| `JWT_JWKS_URL` / `JWT_ISSUER` | Dónde `auth-service` publica la clave pública con que se validan los tokens (RS256) y el emisor que se exige |
 | `AUTH_SERVICE_URL` | URL de `auth-service`, usada solo por `PUT /me/password` (delega el cambio de contraseña) |
 | `BOOKING_SERVICE_URL` | URL de `booking-service`, usada por `GET /me/purchases` (default local: `http://booking-service:8004`) |
 | `INTERNAL_SERVICE_TOKEN` | Header `X-Internal-Token`: lo envía al llamar a `booking-service`, y lo exige en sus propias rutas `/internal/*` (llamadas por `admin-service`) |

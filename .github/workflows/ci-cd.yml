@@ -24,7 +24,6 @@ permissions:
 # Valores falsos: solo permiten cargar la app sin base de datos, Kafka ni servicios externos.
 env:
   DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
-  JWT_SECRET: ci-valor-falso-de-32-caracteres-minimo
   AUTH_SERVICE_URL: http://auth.invalid
 
 jobs:
@@ -92,7 +91,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Prueba de humo (la app carga dentro de la imagen, sin red)
-        run: docker run --rm --network none -e DATABASE_URL -e JWT_SECRET -e AUTH_SERVICE_URL --entrypoint python user-service-cinema:ci -c "import app.main"
+        run: docker run --rm --network none -e DATABASE_URL -e AUTH_SERVICE_URL --entrypoint python user-service-cinema:ci -c "import app.main"
       # En main y develop: la imagen probada viaja al job de publicación, que corre cuando pasan todos los checks.
       - name: Guardar la imagen probada
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
