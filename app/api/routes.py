@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core import http
 from app.core.config import settings
 from app.core.database import get_db
 from app.api.dependencies import get_current_user, get_current_token, verify_internal_token
@@ -60,15 +61,16 @@ def change_password(
     Cambiar contraseña del usuario autenticado.
     Delega la validación y actualización a auth-service, que es el dueño de las credenciales.
     """
-    with httpx.Client(timeout=10.0) as client:
-        try:
-            resp = client.put(
-                f"{settings.AUTH_SERVICE_URL}/api/v1/auth/password",
-                json={"current_password": data.current_password, "new_password": data.new_password},
-                headers={"Authorization": f"Bearer {token}"},
-            )
-        except httpx.TransportError:
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, "auth-service no disponible")
+    # Un cambio: solo se reintenta si no llegó a salir. Repetido, el segundo fallaría con la clave actual ya cambiada.
+    try:
+        resp = http.request(
+            "PUT",
+            f"{settings.AUTH_SERVICE_URL}/api/v1/auth/password",
+            json={"current_password": data.current_password, "new_password": data.new_password},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    except httpx.TransportError:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "auth-service no disponible")
 
     if resp.status_code == status.HTTP_400_BAD_REQUEST:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, resp.json().get("detail", "Contraseña actual incorrecta"))
@@ -95,15 +97,15 @@ def get_my_purchases(
     if purchase_status:
         params["status"] = purchase_status
 
-    with httpx.Client(timeout=10.0) as client:
-        try:
-            resp = client.get(
-                f"{settings.BOOKING_SERVICE_URL}/api/v1/purchases/internal/users/{current_user.id}/purchases",
-                params=params,
-                headers={"X-Internal-Token": settings.INTERNAL_SERVICE_TOKEN},
-            )
-        except httpx.TransportError:
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, "booking-service no disponible")
+    try:
+        resp = http.request(
+            "GET",
+            f"{settings.BOOKING_SERVICE_URL}/api/v1/purchases/internal/users/{current_user.id}/purchases",
+            params=params,
+            headers={"X-Internal-Token": settings.INTERNAL_SERVICE_TOKEN},
+        )
+    except httpx.TransportError:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "booking-service no disponible")
 
     if resp.status_code != status.HTTP_200_OK:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Error al consultar el historial de compras")
