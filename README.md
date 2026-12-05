@@ -82,6 +82,22 @@ uvicorn app.main:app --reload --port 8008
 
 Requiere `.env` con al menos `DATABASE_URL` y `AUTH_SERVICE_URL`. Como parte del stack completo, ver `../infra-cinema/docker-compose.yml` y `../IMPLEMENTATION-GUIDE.md` (Fase 4-5) para el flujo de arranque y restauración de datos.
 
+## Pruebas
+
+`tests/` prueba la API de punta a punta: el perfil que crea el evento de auth-service (también para cuentas del escáner), cambios y borrado de la cuenta, tokens que no deben abrir la API, las rutas `/internal` de admin-service y las llamadas a auth-service y booking-service, que se simulan, incluso caídos.
+
+Corren contra un Postgres y un Redis desechables, que se vacían en cada prueba:
+
+```bash
+docker run -d --rm --name pruebas-pg -p 127.0.0.1:55432:5432 -e POSTGRES_USER=ci -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=ci postgres:16-alpine
+docker run -d --rm --name pruebas-redis -p 127.0.0.1:56379:6379 redis:7-alpine
+pip install -r requirements-dev.txt
+TEST_DATABASE_URL=postgresql://ci:ci@localhost:55432/ci TEST_REDIS_URL=redis://localhost:56379/15 pytest -q
+```
+
+Ignoran `DATABASE_URL`, `REDIS_URL` y el `.env`, y solo aceptan una base llamada `ci` o con `test` en el nombre: nunca tocan la de
+desarrollo. En CI corren en el job «Calidad y build», con esos servicios como contenedores del job.
+
 ## Flujo de trabajo: Gitflow
 
 | Rama        | Sale de   | Entra a (vía PR)         | Método en GitHub | Para |
