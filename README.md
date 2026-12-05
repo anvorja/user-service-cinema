@@ -49,6 +49,14 @@ Ver `../kafka-schemas-cinema/event_contracts_operativos.md` para los contratos c
 
 Ninguno de los dos está detallado como sección propia en `event_contracts_operativos.md` (solo en su tabla de schemas) — son eventos simples de ciclo de vida de usuario, sin la complejidad de la saga de compra.
 
+**Cada evento se valida antes de procesarlo** contra el schema de su topic (`app/kafka/contracts.py`). Si no lo
+cumple, va a `<topic>.dlq` con el campo que falló, sin el valor recibido. Se ignoran los campos que el schema no
+conoce, para que un productor pueda agregar uno opcional sin romper este servicio. Las copias de
+`app/kafka/schemas/` vienen de `kafka-schemas-cinema`: se actualizan allá con `python copias.py`, no a mano aquí.
+
+Los eventos `user.*` que publica llevan el id del usuario como clave: si se desactiva y se reactiva seguido, Kafka
+los entrega en ese orden.
+
 ## Variables de entorno clave
 
 | Variable | Para qué sirve |

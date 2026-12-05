@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "UserRegistered",
+  "description": "Publicado por auth-service al registrar un usuario nuevo. Consumido por booking-service para mantener la tabla local de usuarios sincronizada.",
+  "type": "object",
+  "required": ["id", "email", "first_name", "last_name", "phone", "role"],
+  "properties": {
+    "id":         { "type": "integer" },
+    "email":      { "type": "string", "format": "email" },
+    "first_name": { "type": "string" },
+    "last_name":  { "type": "string" },
+    "phone":      { "type": "string" },
+    "role":       { "type": "string", "enum": ["admin", "customer", "scanner"] }
+  },
+  "additionalProperties": false
+}
