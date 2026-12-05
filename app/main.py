@@ -79,7 +79,8 @@ Instrumentator().instrument(app).expose(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.BACKEND_CORS_ORIGINS,
-    allow_credentials=True,
+    # Sin credenciales: la web manda el token en Authorization, y BACKEND_CORS_ORIGINS vale "*" si no se configura.
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
