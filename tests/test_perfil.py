@@ -95,3 +95,17 @@ def test_mis_compras_con_booking_caido(client, servicios):
     assert client.get("/api/v1/users/me/purchases", headers=bearer()).status_code == 502
     servicios.handler = lambda req: httpx.Response(500)
     assert client.get("/api/v1/users/me/purchases", headers=bearer()).status_code == 502
+
+
+def _sin(campo):
+    """Un token bien firmado al que le falta un claim."""
+    import jwt
+    from datetime import datetime, timedelta, timezone
+    claims = {"sub": "ana@cinemaplus.co", "type": "access", "exp": datetime.now(timezone.utc) + timedelta(minutes=30)}
+    del claims[campo]
+    return jwt.encode(claims, "secreto-de-pruebas-de-32-caracteres-minimo", algorithm="HS256")
+
+
+def test_token_sin_tipo_o_sin_vencimiento_no_abre_la_api(client):
+    for campo in ("type", "exp"):
+        assert client.get("/api/v1/users/me", headers=bearer(_sin(campo))).status_code == 401, campo

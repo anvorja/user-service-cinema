@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "postgresql://ci:ci@localhost:5432/ci")
 os.environ["REDIS_URL"] = os.environ.get("TEST_REDIS_URL", "redis://localhost:6379/15")
-os.environ["JWT_SECRET"] = "secreto-de-pruebas"
+os.environ["JWT_SECRET"] = "secreto-de-pruebas-de-32-caracteres-minimo"
 os.environ["INTERNAL_SERVICE_TOKEN"] = "interno-de-pruebas"
 os.environ["AUTH_SERVICE_URL"] = "http://auth.pruebas"
 os.environ["BOOKING_SERVICE_URL"] = "http://booking.pruebas"
@@ -18,7 +18,7 @@ os.environ["KAFKA_ENABLED"] = "false"
 import httpx  # noqa: E402
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from jose import jwt  # noqa: E402
+import jwt  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from app.api import routes  # noqa: E402
@@ -86,7 +86,7 @@ def registrado(user_id=1, email="ana@cinemaplus.co", role="customer"):
 
 def token(email="ana@cinemaplus.co", tipo="access", minutos=30):
     exp = datetime.now(timezone.utc) + timedelta(minutes=minutos)
-    return jwt.encode({"sub": email, "type": tipo, "exp": exp}, "secreto-de-pruebas", algorithm="HS256")
+    return jwt.encode({"sub": email, "type": tipo, "exp": exp}, "secreto-de-pruebas-de-32-caracteres-minimo", algorithm="HS256")
 
 
 def bearer(valor=None):

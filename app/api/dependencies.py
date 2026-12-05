@@ -3,7 +3,7 @@ import hmac
 
 from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from jose import JWTError, jwt
+import jwt
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -49,12 +49,13 @@ def get_current_user(
         )
 
     try:
-        payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+        payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM],
+                             options={"require": ["exp", "sub", "type"]})
         user_email: str = payload.get("sub")
         # El refresh dura 7 días: solo sirve en auth-service para pedir un access nuevo.
-        if not user_email or payload.get("type", "access") != "access":
+        if not user_email or payload.get("type") != "access":
             raise credentials_exception
-    except JWTError:
+    except jwt.InvalidTokenError:
         raise credentials_exception
 
     user = db.query(User).filter(User.email == user_email, User.is_active == True).first()
