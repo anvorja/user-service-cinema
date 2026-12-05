@@ -61,11 +61,14 @@ def change_password(
     Delega la validación y actualización a auth-service, que es el dueño de las credenciales.
     """
     with httpx.Client(timeout=10.0) as client:
-        resp = client.put(
-            f"{settings.AUTH_SERVICE_URL}/api/v1/auth/password",
-            json={"current_password": data.current_password, "new_password": data.new_password},
-            headers={"Authorization": f"Bearer {token}"},
-        )
+        try:
+            resp = client.put(
+                f"{settings.AUTH_SERVICE_URL}/api/v1/auth/password",
+                json={"current_password": data.current_password, "new_password": data.new_password},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        except httpx.TransportError:
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, "auth-service no disponible")
 
     if resp.status_code == status.HTTP_400_BAD_REQUEST:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, resp.json().get("detail", "Contraseña actual incorrecta"))

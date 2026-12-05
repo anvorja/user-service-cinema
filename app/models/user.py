@@ -9,6 +9,7 @@ from .base import BaseModel
 class UserRole(str, enum.Enum):
     ADMIN = "admin"
     CUSTOMER = "customer"
+    SCANNER = "scanner"
 
 
 class User(BaseModel):
