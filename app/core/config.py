@@ -1,6 +1,4 @@
 # app/core/config.py
-from pydantic import Field
-from typing import Literal
 from typing import Any, List
 from pydantic import field_validator
 from pydantic_settings import BaseSettings
@@ -11,9 +9,9 @@ class Settings(BaseSettings):
     VERSION: str = "1.0.0"
 
     DATABASE_URL: str
-    # Con una clave corta o vacía se podrían falsificar tokens: no arranca.
-    JWT_SECRET: str = Field(min_length=32)
-    JWT_ALGORITHM: Literal["HS256", "HS384", "HS512"] = "HS256"
+    # Los tokens los firma auth-service con RS256; aquí se validan con su clave pública (app/core/tokens.py).
+    JWT_JWKS_URL: str = "http://auth-service:8005/api/v1/auth/jwks.json"
+    JWT_ISSUER: str = "cinemaplus-auth"
     REDIS_URL: str = ""
     AUTH_SERVICE_URL: str
     BOOKING_SERVICE_URL: str = "http://booking-service:8004"
