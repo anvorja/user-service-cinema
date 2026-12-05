@@ -10,7 +10,7 @@
     "first_name": { "type": "string" },
     "last_name":  { "type": "string" },
     "phone":      { "type": "string" },
-    "role":       { "type": "string", "enum": ["admin", "customer"] }
+    "role":       { "type": "string", "enum": ["admin", "customer", "scanner"] }
   },
   "additionalProperties": false
 }
