@@ -24,18 +24,23 @@ logger = logging.getLogger(__name__)
 _consumer_task: asyncio.Task | None = None
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    global _consumer_task
-    logger.info("User Service starting...")
-
-    # Crear solo la tabla users en cinema_users (los modelos de booking son
-    # read-only y viven en cinema_booking — no se deben crear aquí).
+def prepare_database() -> None:
+    """Crea las tablas de cinema_users y completa el tipo userrole en bases creadas antes del rol scanner."""
     from app.models.user import User
     from app.models.outbox import OutboxEvent
     with one_at_a_time():
         User.__table__.create(bind=engine, checkfirst=True)
         OutboxEvent.__table__.create(bind=engine, checkfirst=True)
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TYPE userrole ADD VALUE IF NOT EXISTS 'scanner'"))
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    global _consumer_task
+    logger.info("User Service starting...")
+
+    prepare_database()
 
     # Kafka: producer (publica user.deactivated) + consumer (recibe user.registered)
     from app.kafka.producer import run_outbox
