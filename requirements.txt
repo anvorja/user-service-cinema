@@ -6,8 +6,6 @@ psycopg2-binary==2.9.9
 pydantic==2.11.7
 pydantic-settings==2.10.1
 PyJWT==2.15.1
-passlib[bcrypt]==1.7.4
-bcrypt==4.0.1
 redis==5.2.1
 python-dotenv==1.2.4
 aiokafka==0.11.0
