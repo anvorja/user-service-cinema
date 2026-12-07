@@ -2,7 +2,7 @@
 from typing import List
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -51,7 +51,7 @@ class PasswordChangeRequest(BaseModel):
     new_password: str = Field(..., min_length=6, description="Nueva contraseña (mínimo 6 caracteres)")
 
 
-@router.put("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+@router.put("/me/password")
 def change_password(
     data: PasswordChangeRequest,
     token: str = Depends(get_current_token),
@@ -59,7 +59,9 @@ def change_password(
 ):
     """
     Cambiar contraseña del usuario autenticado.
-    Delega la validación y actualización a auth-service, que es el dueño de las credenciales.
+    Delega la validación y actualización a auth-service, que es el dueño de las credenciales. auth cierra todas las
+    sesiones de la cuenta y entrega una nueva (access y refresh): se devuelve tal cual para que quien la cambió siga
+    adentro con ella.
     """
     # Un cambio: solo se reintenta si no llegó a salir. Repetido, el segundo fallaría con la clave actual ya cambiada.
     try:
@@ -76,8 +78,11 @@ def change_password(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, resp.json().get("detail", "Contraseña actual incorrecta"))
     if resp.status_code == status.HTTP_401_UNAUTHORIZED:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "No autorizado")
-    if resp.status_code not in (status.HTTP_204_NO_CONTENT, status.HTTP_200_OK):
+    if resp.status_code == status.HTTP_200_OK:
+        return resp.json()
+    if resp.status_code != status.HTTP_204_NO_CONTENT:  # 204: un auth anterior, que no entregaba sesión nueva
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Error al cambiar la contraseña. Intenta de nuevo.")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/me/purchases", response_model=List[MyPurchaseResponse])

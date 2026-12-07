@@ -59,6 +59,15 @@ def test_cambio_de_contrasena_lo_hace_auth(client, servicios):
     assert req.url == "http://auth.pruebas/api/v1/auth/password" and req.headers["Authorization"] == f"Bearer {t}"
 
 
+def test_cambio_de_contrasena_entrega_la_sesion_nueva_de_auth(client, servicios):
+    """auth cierra todas las sesiones y entrega una nueva: llega tal cual a quien la cambió."""
+    registrado()
+    sesion = {"access_token": "nuevo-a", "refresh_token": "nuevo-r", "token_type": "bearer"}
+    servicios.handler = lambda req: httpx.Response(200, json=sesion)
+    r = client.put("/api/v1/users/me/password", headers=bearer(), json={"current_password": "a", "new_password": "nueva123"})
+    assert r.status_code == 200 and r.json() == sesion
+
+
 def test_cambio_de_contrasena_con_auth_caido_o_rechazando(client, servicios):
     registrado()
     datos = {"current_password": "a", "new_password": "nueva123"}
